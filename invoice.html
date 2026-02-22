@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Joudar Perfumes - Invoice</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #111;
+            color: white;
+            margin: 0;
+            padding: 15px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: auto;
+            background: #1c1c1c;
+            padding: 20px;
+            border-radius: 10px;
+        }
+
+        h2 {
+            text-align: center;
+            color: gold;
+            margin-bottom: 20px;
+        }
+
+        h3 {
+            margin-top: 25px;
+            color: gold;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            margin: 6px 0 12px 0;
+            border-radius: 6px;
+            border: none;
+            font-size: 16px;
+        }
+
+        button {
+            padding: 12px;
+            background: gold;
+            border: none;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        .remove-btn {
+            background: crimson;
+            color: white;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+            margin-top: 15px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+
+        th, td {
+            border: 1px solid #333;
+            padding: 10px;
+            text-align: center;
+        }
+
+        th {
+            background: gold;
+            color: black;
+        }
+
+        .total-box {
+            text-align: right;
+            font-size: 20px;
+            margin-top: 15px;
+            color: gold;
+        }
+
+        .btn-group {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .btn-group button {
+            flex: 1;
+        }
+
+        /* Mobile Optimization */
+        @media (max-width: 600px) {
+            body {
+                padding: 10px;
+            }
+
+            .container {
+                padding: 15px;
+            }
+
+            h2 {
+                font-size: 20px;
+            }
+
+            input, select {
+                font-size: 14px;
+                padding: 10px;
+            }
+
+            button {
+                font-size: 14px;
+                padding: 10px;
+            }
+
+            .total-box {
+                font-size: 18px;
+            }
+        }
+
+        @media print {
+            .btn-group, button {
+                display: none;
+            }
+            body {
+                background: white;
+                color: black;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container" id="invoiceArea">
+
+    <h2>JOUDAR PERFUMES - INVOICE</h2>
+
+    <!-- Customer Details -->
+    <h3>Customer Details</h3>
+    <input type="text" id="customerName" placeholder="Customer Name">
+    <input type="text" id="customerPhone" placeholder="Phone Number">
+
+    <!-- Payment Details -->
+    <h3>Payment Details</h3>
+    <select id="paymentMethod">
+        <option>Cash</option>
+        <option>UPI</option>
+        <option>Card</option>
+        <option>Bank Transfer</option>
+    </select>
+
+    <select id="paymentStatus">
+        <option>Paid</option>
+        <option>Unpaid</option>
+        <option>Partial</option>
+    </select>
+
+    <!-- Add Item -->
+    <h3>Add Item</h3>
+    <input type="text" id="itemName" placeholder="Item Name">
+    <input type="number" id="quantity" placeholder="Quantity">
+    <input type="number" id="price" placeholder="Price per Item">
+    <button onclick="addItem()">Add Item</button>
+
+    <!-- Items Table -->
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Item</th>
+                    <th>Qty</th>
+                    <th>Price</th>
+                    <th>Total</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="invoiceTable"></tbody>
+        </table>
+    </div>
+
+    <div class="total-box">
+        Grand Total: ₹ <span id="grandTotal">0</span>
+    </div>
+
+    <div class="btn-group">
+        <button onclick="printInvoice()">🧾 Print</button>
+        <button onclick="downloadPDF()">📄 Download PDF</button>
+    </div>
+
+</div>
+
+<!-- jsPDF + AutoTable -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+
+<script>
+let grandTotal = 0;
+
+function addItem() {
+    let itemName = document.getElementById("itemName").value;
+    let quantity = parseInt(document.getElementById("quantity").value);
+    let price = parseFloat(document.getElementById("price").value);
+
+    if (!itemName || !quantity || !price) {
+        alert("Please fill all item fields");
+        return;
+    }
+
+    let table = document.getElementById("invoiceTable");
+    let row = table.insertRow();
+
+    row.insertCell(0).innerText = itemName;
+
+    row.insertCell(1).innerHTML =
+        `<input type="number" value="${quantity}" min="1"
+         onchange="updateRow(this)">`;
+
+    row.insertCell(2).innerText = price;
+    row.insertCell(3).innerText = quantity * price;
+
+    row.insertCell(4).innerHTML =
+        `<button class="remove-btn" onclick="removeItem(this)">Remove</button>`;
+
+    calculateTotal();
+
+    document.getElementById("itemName").value = "";
+    document.getElementById("quantity").value = "";
+    document.getElementById("price").value = "";
+}
+
+function updateRow(input) {
+    let row = input.parentElement.parentElement;
+    let quantity = parseInt(input.value);
+    let price = parseFloat(row.cells[2].innerText);
+
+    row.cells[3].innerText = quantity * price;
+    calculateTotal();
+}
+
+function removeItem(btn) {
+    btn.parentElement.parentElement.remove();
+    calculateTotal();
+}
+
+function calculateTotal() {
+    let table = document.getElementById("invoiceTable");
+    grandTotal = 0;
+
+    for (let i = 0; i < table.rows.length; i++) {
+        grandTotal += parseFloat(table.rows[i].cells[3].innerText);
+    }
+
+    document.getElementById("grandTotal").innerText = grandTotal;
+}
+
+function printInvoice() {
+    window.print();
+}
+
+function downloadPDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+
+    let customerName = document.getElementById("customerName").value || "-";
+    let customerPhone = document.getElementById("customerPhone").value || "-";
+    let paymentMethod = document.getElementById("paymentMethod").value;
+    let paymentStatus = document.getElementById("paymentStatus").value;
+
+    doc.setFontSize(18);
+    doc.text("JOUDAR PERFUMES - INVOICE", 14, 20);
+
+    doc.setFontSize(12);
+    doc.text("Customer Name: " + customerName, 14, 30);
+    doc.text("Phone: " + customerPhone, 14, 37);
+    doc.text("Payment: " + paymentMethod + " (" + paymentStatus + ")", 14, 44);
+
+    let table = document.getElementById("invoiceTable");
+    let rows = [];
+
+    for (let i = 0; i < table.rows.length; i++) {
+        let item = table.rows[i].cells[0].innerText;
+        let qty = table.rows[i].cells[1].querySelector("input").value;
+        let price = table.rows[i].cells[2].innerText;
+        let total = table.rows[i].cells[3].innerText;
+
+        rows.push([item, qty, price, total]);
+    }
+
+    doc.autoTable({
+        head: [['Item', 'Qty', 'Price', 'Total']],
+        body: rows,
+        startY: 55
+    });
+
+    let finalY = doc.lastAutoTable.finalY + 10;
+    doc.setFontSize(14);
+    doc.text("Grand Total:  " + grandTotal, 14, finalY);
+
+    doc.save("Joudar_Invoice.pdf");
+}
+</script>
+
+</body>
+</html>
