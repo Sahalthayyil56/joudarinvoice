@@ -5,9 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
     <style>
-        * {
-            box-sizing: border-box;
-        }
+        * { box-sizing: border-box; }
 
         body {
             font-family: Arial, sans-serif;
@@ -87,6 +85,7 @@
             font-size: 20px;
             margin-top: 15px;
             color: gold;
+            font-weight: bold;
         }
 
         .btn-group {
@@ -100,52 +99,31 @@
             flex: 1;
         }
 
-        /* Mobile Optimization */
         @media (max-width: 600px) {
-            body {
-                padding: 10px;
-            }
-
-            .container {
-                padding: 15px;
-            }
-
-            h2 {
-                font-size: 20px;
-            }
-
-            input, select {
-                font-size: 14px;
-                padding: 10px;
-            }
-
-            button {
-                font-size: 14px;
-                padding: 10px;
-            }
-
-            .total-box {
-                font-size: 18px;
-            }
+            body { padding: 10px; }
+            .container { padding: 15px; }
+            h2 { font-size: 20px; }
+            input, select { font-size: 14px; padding: 10px; }
+            button { font-size: 14px; padding: 10px; }
+            .total-box { font-size: 18px; }
         }
 
         @media print {
-            .btn-group, button {
-                display: none;
-            }
-            body {
-                background: white;
-                color: black;
-            }
+            .btn-group, button { display: none; }
+            body { background: white; color: black; }
         }
     </style>
 </head>
 
 <body>
 
-<div class="container" id="invoiceArea">
+<div class="container">
 
     <h2>JOUDAR PERFUMES - INVOICE</h2>
+
+    <!-- Invoice Date -->
+    <h3>Invoice Details</h3>
+    <input type="date" id="invoiceDate">
 
     <!-- Customer Details -->
     <h3>Customer Details</h3>
@@ -170,8 +148,8 @@
     <!-- Add Item -->
     <h3>Add Item</h3>
     <input type="text" id="itemName" placeholder="Item Name">
-    <input type="number" id="quantity" placeholder="Quantity">
-    <input type="number" id="price" placeholder="Price per Item">
+    <input type="number" id="quantity" placeholder="Quantity" min="1">
+    <input type="number" id="price" placeholder="Price per Item" min="0">
     <button onclick="addItem()">Add Item</button>
 
     <!-- Items Table -->
@@ -191,7 +169,7 @@
     </div>
 
     <div class="total-box">
-        Grand Total: ₹ <span id="grandTotal">0</span>
+        Grand Total: ₹ <span id="grandTotal">0.00</span>
     </div>
 
     <div class="btn-group">
@@ -206,15 +184,26 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
 
 <script>
+
 let grandTotal = 0;
 
+/* SET CURRENT DATE */
+document.addEventListener("DOMContentLoaded", function () {
+    let today = new Date();
+    let year = today.getFullYear();
+    let month = String(today.getMonth() + 1).padStart(2, '0');
+    let day = String(today.getDate()).padStart(2, '0');
+    document.getElementById("invoiceDate").value = `${year}-${month}-${day}`;
+});
+
+/* ADD ITEM */
 function addItem() {
-    let itemName = document.getElementById("itemName").value;
+    let itemName = document.getElementById("itemName").value.trim();
     let quantity = parseInt(document.getElementById("quantity").value);
     let price = parseFloat(document.getElementById("price").value);
 
-    if (!itemName || !quantity || !price) {
-        alert("Please fill all item fields");
+    if (!itemName || quantity <= 0 || price < 0) {
+        alert("Please enter valid item details");
         return;
     }
 
@@ -227,8 +216,8 @@ function addItem() {
         `<input type="number" value="${quantity}" min="1"
          onchange="updateRow(this)">`;
 
-    row.insertCell(2).innerText = price;
-    row.insertCell(3).innerText = quantity * price;
+    row.insertCell(2).innerText = price.toFixed(2);
+    row.insertCell(3).innerText = (quantity * price).toFixed(2);
 
     row.insertCell(4).innerHTML =
         `<button class="remove-btn" onclick="removeItem(this)">Remove</button>`;
@@ -240,39 +229,45 @@ function addItem() {
     document.getElementById("price").value = "";
 }
 
+/* UPDATE ROW */
 function updateRow(input) {
     let row = input.parentElement.parentElement;
     let quantity = parseInt(input.value);
     let price = parseFloat(row.cells[2].innerText);
-
-    row.cells[3].innerText = quantity * price;
+    row.cells[3].innerText = (quantity * price).toFixed(2);
     calculateTotal();
 }
 
+/* REMOVE ITEM */
 function removeItem(btn) {
     btn.parentElement.parentElement.remove();
     calculateTotal();
 }
 
+/* CALCULATE TOTAL */
 function calculateTotal() {
-    let table = document.getElementById("invoiceTable");
+    let rows = document.getElementById("invoiceTable").rows;
     grandTotal = 0;
 
-    for (let i = 0; i < table.rows.length; i++) {
-        grandTotal += parseFloat(table.rows[i].cells[3].innerText);
+    for (let i = 0; i < rows.length; i++) {
+        grandTotal += parseFloat(rows[i].cells[3].innerText);
     }
 
-    document.getElementById("grandTotal").innerText = grandTotal;
+    document.getElementById("grandTotal").innerText = grandTotal.toFixed(2);
 }
 
+/* PRINT */
 function printInvoice() {
     window.print();
 }
 
+/* DOWNLOAD PDF */
 function downloadPDF() {
+
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF();
 
+    let invoiceDate = document.getElementById("invoiceDate").value;
     let customerName = document.getElementById("customerName").value || "-";
     let customerPhone = document.getElementById("customerPhone").value || "-";
     let paymentMethod = document.getElementById("paymentMethod").value;
@@ -282,34 +277,41 @@ function downloadPDF() {
     doc.text("JOUDAR PERFUMES - INVOICE", 14, 20);
 
     doc.setFontSize(12);
-    doc.text("Customer Name: " + customerName, 14, 30);
-    doc.text("Phone: " + customerPhone, 14, 37);
-    doc.text("Payment: " + paymentMethod + " (" + paymentStatus + ")", 14, 44);
+    doc.text("Date: " + invoiceDate, 14, 30);
+    doc.text("Customer: " + customerName, 14, 37);
+    doc.text("Phone: " + customerPhone, 14, 44);
+    doc.text("Payment: " + paymentMethod + " (" + paymentStatus + ")", 14, 51);
 
-    let table = document.getElementById("invoiceTable");
     let rows = [];
+    let table = document.getElementById("invoiceTable");
 
     for (let i = 0; i < table.rows.length; i++) {
-        let item = table.rows[i].cells[0].innerText;
-        let qty = table.rows[i].cells[1].querySelector("input").value;
-        let price = table.rows[i].cells[2].innerText;
-        let total = table.rows[i].cells[3].innerText;
-
-        rows.push([item, qty, price, total]);
+        rows.push([
+            table.rows[i].cells[0].innerText,
+            table.rows[i].cells[1].querySelector("input").value,
+            table.rows[i].cells[2].innerText,
+            table.rows[i].cells[3].innerText
+        ]);
     }
 
-    doc.autoTable({
-        head: [['Item', 'Qty', 'Price', 'Total']],
-        body: rows,
-        startY: 55
-    });
+    let finalY = 65;
 
-    let finalY = doc.lastAutoTable.finalY + 10;
+    if (rows.length > 0) {
+        doc.autoTable({
+            head: [['Item', 'Qty', 'Price', 'Total']],
+            body: rows,
+            startY: finalY
+        });
+
+        finalY = doc.lastAutoTable.finalY + 10;
+    }
+
     doc.setFontSize(14);
-    doc.text("Grand Total:  " + grandTotal, 14, finalY);
+    doc.text("Grand Total: ₹ " + grandTotal.toFixed(2), 14, finalY);
 
     doc.save("Joudar_Invoice.pdf");
 }
+
 </script>
 
 </body>
